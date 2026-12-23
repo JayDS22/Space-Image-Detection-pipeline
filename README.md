@@ -8,82 +8,40 @@ This project was developed as part of work related to the **Strategic Space Sens
 
 ## Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                        Input Frame (Grayscale)                         │
-│                      (Sensor image or synthetic)                       │
-└──────────────────────────────┬──────────────────────────────────────────┘
-                               │
-                 ┌─────────────▼──────────────┐
-                 │   Background Estimation     │
-                 │  (Morphological Opening)    │
-                 │  image_processing.cpp       │
-                 └─────────────┬──────────────┘
-                               │
-              ┌────────────────┼────────────────┐
-              ▼                                  ▼
-┌──────────────────────┐             ┌──────────────────────┐
-│  STAR DETECTION PATH │             │ STREAK DETECTION PATH│
-│  star_detector.cpp   │             │ streak_detector.cpp  │
-└──────────┬───────────┘             └──────────┬───────────┘
-           │                                     │
-           ▼                                     ▼
-┌──────────────────────┐             ┌──────────────────────┐
-│ Adaptive Threshold   │             │  Bilateral Filter    │
-│ (mean + k*sigma of   │             │  (Noise reduction    │
-│  noise floor)        │             │   preserving edges)  │
-└──────────┬───────────┘             └──────────┬───────────┘
-           │                                     │
-           ▼                                     ▼
-┌──────────────────────┐             ┌──────────────────────┐
-│ Connected Component  │             │  Canny Edge          │
-│ Labeling + Filtering │             │  Detection           │
-│ (area, eccentricity) │             └──────────┬───────────┘
-└──────────┬───────────┘                        │
-           │                                     ▼
-           ▼                         ┌──────────────────────┐
-┌──────────────────────┐             │  Probabilistic Hough │
-│ Sub-Pixel Centroid   │             │  Line Transform      │
-│ Refinement           │             └──────────┬───────────┘
-│ (Intensity-weighted  │                        │
-│  moments)            │                        ▼
-└──────────┬───────────┘             ┌──────────────────────┐
-           │                         │  Segment Clustering  │
-           │                         │  (Angle + distance   │
-           │                         │   merging)           │
-           │                         └──────────┬───────────┘
-           ▼                                     ▼
-┌──────────────────────┐             ┌──────────────────────┐
-│  Star Detections     │             │  Streak Detections   │
-│  (x, y, area,       │             │  (endpoints, length, │
-│   refined centroid)  │             │   fragment count)    │
-└──────────────────────┘             └──────────────────────┘
+```mermaid
+flowchart TD
+    input["Input Frame (Grayscale)<br/>Sensor image or synthetic"]
+
+    input --> bg["Background Estimation<br/>Morphological Opening<br/>image_processing.cpp"]
+
+    bg --> star["Star Detection Path<br/>star_detector.cpp"]
+    bg --> streak["Streak Detection Path<br/>streak_detector.cpp"]
+
+    star --> sth["Adaptive Threshold<br/>mean + k * sigma of noise floor"]
+    sth --> ccl["Connected Component Labeling + Filtering<br/>area, eccentricity"]
+    ccl --> cent["Sub-Pixel Centroid Refinement<br/>Intensity-weighted moments"]
+    cent --> stars["Star Detections<br/>(x, y, area, refined centroid)"]
+
+    streak --> bilat["Bilateral Filter<br/>Noise reduction preserving edges"]
+    bilat --> canny["Canny Edge Detection"]
+    canny --> hough["Probabilistic Hough Line Transform"]
+    hough --> clust["Segment Clustering<br/>Angle + distance merging"]
+    clust --> streaks["Streak Detections<br/>endpoints, length, fragment count"]
 ```
 
 ### Module Dependency Graph
 
-```
-┌──────────────────────────────────────────────────────┐
-│                     main.cpp                         │
-│           (CLI, synthetic data gen, I/O)             │
-└───────┬─────────────────────────────────┬────────────┘
-        │                                 │
-        ▼                                 ▼
-┌───────────────────┐          ┌───────────────────────┐
-│  star_detector    │          │   streak_detector     │
-│  (.hpp / .cpp)    │          │   (.hpp / .cpp)       │
-└────────┬──────────┘          └────────┬──────────────┘
-         │                              │
-         └──────────┬───────────────────┘
-                    ▼
-         ┌──────────────────────┐
-         │  image_processing    │    ◄── shared background estimation
-         │  (.hpp / .cpp)       │        and adaptive thresholding
-         └──────────────────────┘
-                    ▲
-         ┌──────────────────────┐
-         │  profiler.hpp        │    ◄── header-only timing utilities
-         └──────────────────────┘
+```mermaid
+flowchart TD
+    main["main.cpp<br/>CLI, synthetic data gen, I/O"]
+
+    main --> star[star_detector .hpp/.cpp]
+    main --> streak[streak_detector .hpp/.cpp]
+
+    star --> ip["image_processing .hpp/.cpp<br/>shared background estimation<br/>and adaptive thresholding"]
+    streak --> ip
+
+    prof["profiler.hpp<br/>header-only timing utilities"] -.used by.- main
 ```
 
 ### Source File Descriptions
