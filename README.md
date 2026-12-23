@@ -9,37 +9,39 @@ This project was developed as part of work related to the **Strategic Space Sens
 ## Architecture
 
 ```mermaid
-flowchart TB
-    IN[Input Frame Grayscale<br/>Sensor image or synthetic]
-    BG[Background Estimation<br/>Morphological Opening<br/>image_processing.cpp]
-    IN --> BG
-    BG --> STAR[STAR DETECTION PATH<br/>star_detector.cpp]
-    BG --> STREAK[STREAK DETECTION PATH<br/>streak_detector.cpp]
-    STAR --> AT[Adaptive Threshold<br/>mean + k*sigma of noise floor]
-    AT --> CC[Connected Component Labeling + Filtering<br/>area, eccentricity]
-    CC --> SC[Sub-Pixel Centroid Refinement<br/>Intensity-weighted moments]
-    SC --> SO[Star Detections<br/>x, y, area, refined centroid]
-    STREAK --> BF[Bilateral Filter<br/>Noise reduction preserving edges]
-    BF --> CE[Canny Edge Detection]
-    CE --> PH[Probabilistic Hough Line Transform]
-    PH --> SG[Segment Clustering<br/>Angle + distance merging]
-    SG --> KO[Streak Detections<br/>endpoints, length, fragment count]
+flowchart TD
+    input["Input Frame (Grayscale)<br/>Sensor image or synthetic"]
+
+    input --> bg["Background Estimation<br/>Morphological Opening<br/>image_processing.cpp"]
+
+    bg --> star["Star Detection Path<br/>star_detector.cpp"]
+    bg --> streak["Streak Detection Path<br/>streak_detector.cpp"]
+
+    star --> sth["Adaptive Threshold<br/>mean + k * sigma of noise floor"]
+    sth --> ccl["Connected Component Labeling + Filtering<br/>area, eccentricity"]
+    ccl --> cent["Sub-Pixel Centroid Refinement<br/>Intensity-weighted moments"]
+    cent --> stars["Star Detections<br/>(x, y, area, refined centroid)"]
+
+    streak --> bilat["Bilateral Filter<br/>Noise reduction preserving edges"]
+    bilat --> canny["Canny Edge Detection"]
+    canny --> hough["Probabilistic Hough Line Transform"]
+    hough --> clust["Segment Clustering<br/>Angle + distance merging"]
+    clust --> streaks["Streak Detections<br/>endpoints, length, fragment count"]
 ```
 
 ### Module Dependency Graph
 
 ```mermaid
 flowchart TD
-    MAIN[main.cpp<br/>CLI, synthetic data gen, I/O]
-    SD[star_detector .hpp/.cpp]
-    STD[streak_detector .hpp/.cpp]
-    IP[image_processing .hpp/.cpp<br/>shared background estimation<br/>and adaptive thresholding]
-    PROF[profiler.hpp<br/>header-only timing utilities]
-    MAIN --> SD
-    MAIN --> STD
-    SD --> IP
-    STD --> IP
-    IP --> PROF
+    main["main.cpp<br/>CLI, synthetic data gen, I/O"]
+
+    main --> star[star_detector .hpp/.cpp]
+    main --> streak[streak_detector .hpp/.cpp]
+
+    star --> ip["image_processing .hpp/.cpp<br/>shared background estimation<br/>and adaptive thresholding"]
+    streak --> ip
+
+    prof["profiler.hpp<br/>header-only timing utilities"] -.used by.- main
 ```
 
 ### Source File Descriptions
